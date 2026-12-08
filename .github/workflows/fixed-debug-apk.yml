@@ -29,15 +29,17 @@ jobs:
           free-disk-space: 'true'
           gradle-cache-read-only: 'true'
       - name: Run SendQueuesTest
-        run: ./gradlew :appnav:testGplayDebugUnitTest --tests 'io.element.android.appnav.loggedin.SendQueuesTest' $CI_GRADLE_ARG_PROPERTIES
+        # `appnav` is a flavor-less library module (only `:app` defines the gplay/fdroid
+        # flavors), so its unit-test task is `testDebugUnitTest`, not `testGplayDebugUnitTest`.
+        run: ./gradlew :appnav:testDebugUnitTest --tests 'io.element.android.appnav.loggedin.SendQueuesTest' $CI_GRADLE_ARG_PROPERTIES
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sendqueues-test-reports
           path: |
-            appnav/build/reports/tests/testGplayDebugUnitTest
-            appnav/build/test-results/testGplayDebugUnitTest
+            appnav/build/reports/tests/testDebugUnitTest
+            appnav/build/test-results/testDebugUnitTest
           if-no-files-found: warn
 
   build-apk:
