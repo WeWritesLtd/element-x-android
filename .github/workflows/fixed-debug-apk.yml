@@ -1,0 +1,66 @@
+# One-off workflow in our fork: build the Element X Android debug APK that carries
+# upstream PR #8248 (send queues re-enabled when sync returns to Running), and run
+# the PR's SendQueues unit tests. Manual trigger only; upstream CI is untouched.
+name: Fixed debug APK (PR 8248)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx8g -XX:MaxMetaspaceSize=512m -Dfile.encoding=UTF-8 -XX:+HeapDumpOnOutOfMemoryError -XX:+UseG1GC -Dkotlin.daemon.jvm.options=-Xmx4g
+  CI_GRADLE_ARG_PROPERTIES: --stacktrace
+
+jobs:
+  unit-tests:
+    name: SendQueuesTest
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup build environment
+        uses: ./.github/actions/setup-build
+        with:
+          free-disk-space: 'true'
+          gradle-cache-read-only: 'true'
+      - name: Run SendQueuesTest
+        # `appnav` is a flavor-less library module (only `:app` defines the gplay/fdroid
+        # flavors), so its unit-test task is `testDebugUnitTest`, not `testGplayDebugUnitTest`.
+        run: ./gradlew :appnav:testDebugUnitTest --tests 'io.element.android.appnav.loggedin.SendQueuesTest' $CI_GRADLE_ARG_PROPERTIES
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sendqueues-test-reports
+          path: |
+            appnav/build/reports/tests/testDebugUnitTest
+            appnav/build/test-results/testDebugUnitTest
+          if-no-files-found: warn
+
+  build-apk:
+    name: Build gplay debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup build environment
+        uses: ./.github/actions/setup-build
+        with:
+          free-disk-space: 'true'
+          gradle-cache-read-only: 'true'
+      - name: Assemble gplay debug APK
+        run: ./gradlew :app:assembleGplayDebug -PallWarningsAsErrors=true $CI_GRADLE_ARG_PROPERTIES
+      - name: Upload debug APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: elementx-fixed-debug
+          path: app/build/outputs/apk/gplay/debug/*-universal-debug.apk
+          if-no-files-found: error
